@@ -65,7 +65,13 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        if self.debug:
+            # Vite may fall back to 5174+ when 5173 is already in use.
+            for port in range(5173, 5180):
+                for host in ("localhost", "127.0.0.1"):
+                    origins.append(f"http://{host}:{port}")
+        return list(dict.fromkeys(origins))
 
     @property
     def database_url_normalized(self) -> str:

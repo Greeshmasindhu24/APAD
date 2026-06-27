@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import OtpInput from "../../components/otp/OtpInput";
 import AuthLayout from "../../components/layout/AuthLayout";
 import { Button } from "../../components/ui/Button";
+import SmsPreview from "../../components/ui/SmsPreview";
 import { apiPublic } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { getFlow, clearFlow, saveFlow } from "../../lib/auth";
@@ -28,6 +29,7 @@ export default function OtpVerification() {
     smsPreview?: string | null;
   } | null;
   const [otp, setOtp] = useState("");
+  const [pocOtp, setPocOtp] = useState(flow.otpForScreen);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -65,6 +67,7 @@ export default function OtpVerification() {
         return;
       }
       if (flow.otpForScreen) {
+        setPocOtp(flow.otpForScreen);
         setChecking(false);
         return;
       }
@@ -92,7 +95,7 @@ export default function OtpVerification() {
   }, []);
 
   useEffect(() => {
-    if (checking || flow.otpForScreen || status?.otp_sent) return;
+    if (checking || pocOtp || status?.otp_sent) return;
     if (!statusQuery) return;
 
     const poll = async () => {
@@ -106,7 +109,7 @@ export default function OtpVerification() {
 
     const id = window.setInterval(poll, STATUS_POLL_MS);
     return () => window.clearInterval(id);
-  }, [checking, flow.otpForScreen, status?.otp_sent, statusQuery, fetchStatus]);
+  }, [checking, pocOtp, status?.otp_sent, statusQuery, fetchStatus]);
 
   const resendOtp = useCallback(async () => {
     if (!flow.mobile || resendCooldown > 0 || resending) return;
@@ -121,6 +124,7 @@ export default function OtpVerification() {
         maskedMobile: data.masked_mobile,
         otpForScreen: data.otp_for_screen ?? undefined,
       });
+      if (data.otp_for_screen) setPocOtp(data.otp_for_screen);
       setResendCooldown(RESEND_COOLDOWN_SEC);
       const refreshed = await fetchStatus();
       if (refreshed) setStatus(refreshed);
@@ -180,7 +184,7 @@ export default function OtpVerification() {
     );
   }
 
-  const showPocOtp = Boolean(flow.otpForScreen);
+  const showPocOtp = Boolean(pocOtp);
   const awaitingLink =
     !showPocOtp &&
     !status?.otp_sent &&
@@ -208,17 +212,20 @@ export default function OtpVerification() {
         <div className="mb-6 rounded-2xl border border-apad-200 bg-apad-50 px-4 py-3 text-sm text-apad-900">
           <p className="font-medium">Waiting for you to complete the offer</p>
           <p className="mt-1 text-apad-800">
-            Tap the link in your text message, watch both sponsored messages, then
-            return here to enter the code.
+            In mock mode, use the <strong>Open offer link</strong> button below (no real
+            SMS is sent). Watch both sponsored messages, then return here for your code.
           </p>
         </div>
       )}
 
       {smsPreview && (
-        <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
-          <p className="font-medium text-slate-800">Development — offer SMS preview</p>
-          <p className="mt-2 break-all font-mono">{smsPreview}</p>
-        </div>
+        <SmsPreview
+          text={smsPreview}
+          title="Development — offer SMS preview"
+          className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700"
+          adPreviewUrl={flow.adPreviewUrl}
+          token={flow.token}
+        />
       )}
 
       {showPocOtp && (
@@ -227,7 +234,7 @@ export default function OtpVerification() {
           <p className="mt-1 text-sm text-amber-900">
             Your code is{" "}
             <span className="font-mono font-semibold tracking-widest">
-              {flow.otpForScreen}
+              {pocOtp}
             </span>
           </p>
         </div>

@@ -12,6 +12,7 @@ export interface FlowContext {
   /** User opened ad flow from login SMS link — OTP entry stays on main site */
   fromLogin?: boolean;
   loginSmsPreview?: string;
+  adPreviewUrl?: string;
 }
 
 export function saveAuth(token: string, user: User): void {
@@ -40,7 +41,14 @@ export function logout(): void {
 }
 
 export function saveFlow(ctx: FlowContext): void {
-  localStorage.setItem(FLOW_KEY, JSON.stringify(ctx));
+  const existing = getFlow();
+  const next: FlowContext = { ...existing };
+  for (const [key, value] of Object.entries(ctx) as [keyof FlowContext, unknown][]) {
+    if (value !== undefined) {
+      (next as Record<string, unknown>)[key] = value;
+    }
+  }
+  localStorage.setItem(FLOW_KEY, JSON.stringify(next));
 }
 
 export function getFlow(): FlowContext {

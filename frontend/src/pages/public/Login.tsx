@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../../components/layout/AuthLayout";
 import { Button } from "../../components/ui/Button";
+import SmsPreview from "../../components/ui/SmsPreview";
 import PhoneInput from "../../components/ui/PhoneInput";
 import { apiPublic } from "../../lib/api";
 import { saveFlow } from "../../lib/auth";
@@ -24,11 +25,15 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [smsPreview, setSmsPreview] = useState<string | null>(null);
+  const [adPreviewUrl, setAdPreviewUrl] = useState<string | null>(null);
+  const [loginToken, setLoginToken] = useState<string | null>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     setSmsPreview(null);
+    setAdPreviewUrl(null);
+    setLoginToken(null);
     setLoading(true);
     try {
       const { data } = await apiPublic.post<LoginResponse>("/api/login", { mobile });
@@ -49,9 +54,16 @@ export default function Login() {
         token: data.token,
         maskedMobile: data.masked_mobile,
         loginSmsPreview: data.sms_preview ?? undefined,
+        adPreviewUrl: data.ad_preview_url,
       });
       if (data.sms_preview) {
         setSmsPreview(data.sms_preview);
+      }
+      if (data.ad_preview_url) {
+        setAdPreviewUrl(data.ad_preview_url);
+      }
+      if (data.token) {
+        setLoginToken(data.token);
       }
       navigate("/otp-verification", {
         state: { awaitingSmsLink: true, smsPreview: data.sms_preview },
@@ -85,10 +97,11 @@ export default function Login() {
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
         )}
         {smsPreview && (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
-            <p className="font-medium text-slate-800">Development — SMS preview</p>
-            <p className="mt-2 break-all font-mono">{smsPreview}</p>
-          </div>
+          <SmsPreview
+            text={smsPreview}
+            adPreviewUrl={adPreviewUrl}
+            token={loginToken}
+          />
         )}
         <Button type="submit" fullWidth disabled={loading}>
           {loading ? "Sending link…" : "Send offer link"}

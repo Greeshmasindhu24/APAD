@@ -18,9 +18,16 @@ from app.utils.twilio_errors import log_twilio_error, twilio_http_status, twilio
 logger = logging.getLogger(__name__)
 
 
+def _normalize_base_url(url: str) -> str:
+    base = url.strip().rstrip("/")
+    if base and not base.startswith(("http://", "https://")):
+        base = f"http://{base}"
+    return base
+
+
 def _build_ad_preview_url(token: str, from_login: bool = True) -> str:
     settings = get_settings()
-    base = f"{settings.frontend_base_url.rstrip('/')}/ad-preview/{token}"
+    base = f"{_normalize_base_url(settings.frontend_base_url)}/ad-preview/{token}"
     if from_login:
         return f"{base}?from=login"
     return base
@@ -33,12 +40,14 @@ def _build_promo_line(campaign_promo: str, user_name: str) -> str:
 def _build_login_message(user: User, promo: str, link: str) -> str:
     settings = get_settings()
     template = settings.login_link_message_template
-    return (
+    body = (
         template.replace("{user_name}", user.name)
         .replace("{promo}", promo)
         .replace("{link}", link)
         .strip()
     )
+    # Dotenv may leave literal "\n" in the template; keep URL on same line for auto-linking.
+    return body.replace("\\n", " ").replace("\n", " ")
 
 
 async def send_login_link_sms(db: Session, user: User) -> dict:
